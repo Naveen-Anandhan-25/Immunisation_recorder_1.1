@@ -1,0 +1,401 @@
+============================================================
+       IMMUNIZETRACK - CHILD IMMUNIZATION MANAGEMENT SYSTEM
+                     SETUP & RUN MANUAL
+============================================================
+Version : 1.0
+App     : ImmunizeTrack
+Stack   : Python Flask (Backend) + React Vite (Frontend)
+------------------------------------------------------------
+
+
+============================================================
+SECTION 1 — REQUIREMENTS
+============================================================
+
+Before starting, make sure the following are installed
+on your computer:
+
+  1. Python 3.8 or above
+     Download: https://www.python.org/downloads/
+     During install — CHECK "Add Python to PATH"
+
+  2. Node.js (v18 or above)
+     Download: https://nodejs.org/
+     This also installs npm automatically.
+
+  3. Git (optional, only if cloning from repository)
+     Download: https://git-scm.com/
+
+  4. A Twilio Account (for SMS and Call features)
+     Sign up free: https://www.twilio.com/try-twilio
+
+  5. A code editor (optional, for editing files)
+     Recommended: https://code.visualstudio.com/
+
+------------------------------------------------------------
+To verify installations, open PowerShell and run:
+
+  python --version
+  node --version
+  npm --version
+
+All three should show version numbers. If any says
+"not recognized", reinstall that tool.
+------------------------------------------------------------
+
+
+============================================================
+SECTION 2 — PROJECT FOLDER STRUCTURE
+============================================================
+
+Your project folder should look like this:
+
+  YourFolder\
+  │
+  ├── app.py                  (Flask backend)
+  ├── requirements.txt        (Python dependencies)
+  ├── .env                    (Your secret credentials)
+  ├── .env.example            (Template for .env)
+  ├── immunization.db         (Auto-created on first run)
+  ├── package.json            (Node dependencies)
+  ├── vite.config.js          (Vite configuration)
+  ├── tailwind.config.js      (Tailwind CSS config)
+  ├── postcss.config.js       (PostCSS config)
+  ├── index.html              (HTML entry point)
+  │
+  └── src\
+      ├── App.jsx             (Main React app)
+      ├── main.jsx            (React entry point)
+      ├── index.css           (Global styles)
+      │
+      ├── pages\
+      │   ├── Home.jsx
+      │   ├── Login.jsx
+      │   ├── Register.jsx
+      │   ├── Dashboard.jsx
+      │   ├── ChildVaccines.jsx
+      │   ├── AdminLogin.jsx
+      │   └── AdminDashboard.jsx
+      │
+      ├── components\
+      │   ├── Navbar.jsx
+      │   ├── AuthContext.jsx
+      │   ├── Toast.jsx
+      │   ├── VaccineBadge.jsx
+      │   └── ProtectedRoute.jsx
+      │
+      └── services\
+          └── api.js
+
+------------------------------------------------------------
+IMPORTANT: All files must be in the correct folders
+as shown above. If files are missing from src\ folder,
+the app will show a blank or broken page.
+------------------------------------------------------------
+
+
+============================================================
+SECTION 3 — TWILIO SETUP (SMS & CALL FEATURES)
+============================================================
+
+Step 1: Go to https://console.twilio.com and sign in.
+
+Step 2: On the dashboard, note down:
+        - Account SID  (starts with AC...)
+        - Auth Token   (click eye icon to reveal)
+
+Step 3: Get a Twilio Phone Number:
+        Console → Phone Numbers → Manage → Buy a Number
+        Choose a number with SMS and Voice capabilities.
+
+Step 4: If using a FREE Twilio account:
+        You can only send SMS/calls to VERIFIED numbers.
+        To verify: Console → Verified Caller IDs → Add new.
+        Enter the phone number you want to test with.
+
+------------------------------------------------------------
+
+
+============================================================
+SECTION 4 — CREATING THE .env FILE
+============================================================
+
+The .env file stores your secret credentials.
+It must be created manually before running the app.
+
+Step 1: Open PowerShell and navigate to your project:
+        cd D:\Your\Project\Folder
+
+Step 2: Create the .env file:
+        notepad .env
+
+Step 3: When Notepad asks to create a new file, click YES.
+
+Step 4: Paste the following and fill in your real values:
+
+        SECRET_KEY=any-random-string-you-choose
+        TWILIO_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+        TWILIO_AUTH=your_auth_token_here
+        TWILIO_PHONE=+1234567890
+
+Step 5: Press Ctrl+S to save, then close Notepad.
+
+------------------------------------------------------------
+NOTE: Never share your .env file with anyone.
+      Never upload it to GitHub or any public platform.
+------------------------------------------------------------
+
+
+============================================================
+SECTION 5 — INSTALLING DEPENDENCIES
+============================================================
+
+Open PowerShell and navigate to your project folder:
+
+  cd D:\Your\Project\Folder
+
+---- Python Dependencies ----
+
+Run this command:
+
+  pip install flask flask-cors python-dotenv bcrypt apscheduler twilio
+
+OR if you have requirements.txt:
+
+  pip install -r requirements.txt
+
+If pip gives errors, try:
+
+  python -m pip install flask flask-cors python-dotenv bcrypt apscheduler twilio
+
+---- Node.js Dependencies ----
+
+Run this command:
+
+  npm install
+
+Then install Tailwind CSS:
+
+  npm install -D tailwindcss postcss autoprefixer
+
+Wait for all packages to finish downloading.
+A folder called node_modules will be created automatically.
+
+------------------------------------------------------------
+
+
+============================================================
+SECTION 6 — RUNNING THE APPLICATION
+============================================================
+
+You need TWO PowerShell windows open at the same time.
+
+---- TERMINAL 1 — Start the Backend ----
+
+  cd D:\Your\Project\Folder
+  python app.py
+
+You should see:
+  * Running on http://127.0.0.1:5000
+  * Scheduler started — reminders will run daily at 9:00 AM
+
+Leave this window running. Do NOT close it.
+
+---- TERMINAL 2 — Start the Frontend ----
+
+Open a NEW PowerShell window, then:
+
+  cd D:\Your\Project\Folder
+  npm run dev
+
+You should see:
+  VITE v5.x.x  ready in xxx ms
+  ➜  Local:   http://localhost:5173/
+
+Leave this window running. Do NOT close it.
+
+------------------------------------------------------------
+BOTH terminals must stay open while using the app.
+Closing either one will stop that part of the app.
+------------------------------------------------------------
+
+
+============================================================
+SECTION 7 — OPENING THE APP IN BROWSER
+============================================================
+
+Open Google Chrome or Microsoft Edge.
+
+Type this in the address bar and press Enter:
+
+  http://127.0.0.1:5173
+
+OR try:
+
+  http://localhost:5173
+
+You should see the ImmunizeTrack home page.
+
+------------------------------------------------------------
+TROUBLESHOOTING BROWSER ISSUES:
+
+  - Make sure URL starts with http:// not https://
+  - Try 127.0.0.1:5173 if localhost does not work
+  - Try your network IP if both above fail:
+      Run: ipconfig
+      Look for IPv4 Address e.g. 192.168.x.x
+      Then open: http://192.168.x.x:5173
+  - Make sure both terminals are still running
+------------------------------------------------------------
+
+
+============================================================
+SECTION 8 — USING THE APP
+============================================================
+
+---- As a Parent ----
+
+  1. Open http://127.0.0.1:5173
+  2. Click "Register" — fill in your details
+     (Use your real phone number for SMS reminders)
+  3. Click "Parent Login" — sign in
+  4. Click "+ Add Child" — enter child's name and date of birth
+  5. Click on the child card to view the vaccine schedule
+  6. Vaccines are color-coded:
+       GREEN  = Upcoming (not yet due)
+       ORANGE = Due Today
+       RED    = Overdue (missed)
+       BLUE   = Completed
+  7. Click "Mark Completed" after giving each vaccine
+
+---- As an Admin ----
+
+  1. Open http://127.0.0.1:5173/admin/login
+  2. Login with:
+       Username : admin
+       Password : admin123
+  3. View all children, parents and vaccine records
+  4. Use filters to find Overdue or Due Today records
+  5. Click "SMS" button to send a reminder SMS manually
+  6. Click "Call" button to make a reminder voice call
+
+------------------------------------------------------------
+CHANGE ADMIN PASSWORD:
+  Open app.py, find this line near the bottom of init_db():
+    c.execute("INSERT OR IGNORE INTO admins ...")
+  Change "admin123" to your preferred password.
+  Delete immunization.db and restart app.py to reset.
+------------------------------------------------------------
+
+
+============================================================
+SECTION 9 — AUTOMATIC REMINDER SYSTEM
+============================================================
+
+The app automatically sends reminders every day at 9:00 AM:
+
+  - 7 days before due date  → SMS reminder sent
+  - 1 day before due date   → Urgent SMS reminder sent
+  - On the due date         → SMS + Voice Call made
+
+This runs automatically in the background as long as
+python app.py is running.
+
+No manual action needed for automatic reminders.
+
+
+============================================================
+SECTION 10 — WHO VACCINE SCHEDULE
+============================================================
+
+When a child is added, these 7 vaccines are auto-scheduled
+based on the child's date of birth:
+
+  Vaccine       When Due
+  ----------    ----------------
+  BCG           At Birth
+  Hepatitis B   At Birth
+  OPV           6 Weeks after DOB
+  DPT           6 Weeks after DOB
+  Hib           6 Weeks after DOB
+  MMR           9 Months after DOB
+  Typhoid       2 Years after DOB
+
+
+============================================================
+SECTION 11 — STOPPING THE APPLICATION
+============================================================
+
+To stop the app:
+
+  In each PowerShell terminal, press:
+    Ctrl + C
+
+This will safely stop both the backend and frontend.
+
+To restart, follow Section 6 again.
+
+
+============================================================
+SECTION 12 — COMMON ERRORS & FIXES
+============================================================
+
+ERROR: ModuleNotFoundError: No module named 'flask_cors'
+FIX  : pip install flask flask-cors python-dotenv bcrypt apscheduler twilio
+
+ERROR: Failed to load url /src/main.jsx
+FIX  : Make sure main.jsx exists inside the src\ folder.
+       If missing, create it (see Section 2 for structure).
+
+ERROR: This site can't be reached / ERR_CONNECTION_REFUSED
+FIX  : Frontend (npm run dev) is not running.
+       Open a new terminal and run: npm run dev
+
+ERROR: This page can't be found / HTTP ERROR 404
+FIX  : index.html is missing from the root project folder.
+       Make sure index.html exists alongside app.py.
+
+ERROR: Twilio credentials not configured
+FIX  : Create the .env file with your Twilio credentials.
+       Follow Section 4 of this manual.
+
+ERROR: npm : command not recognized
+FIX  : Node.js is not installed. Download from nodejs.org
+
+ERROR: python : command not recognized
+FIX  : Python is not installed or not added to PATH.
+       Reinstall from python.org and check "Add to PATH".
+
+ERROR: White page with no styling
+FIX  : Run: npm install -D tailwindcss postcss autoprefixer
+       Then restart: npm run dev
+
+
+============================================================
+SECTION 13 — IMPORTANT NOTES
+============================================================
+
+  1. Both terminals (python app.py AND npm run dev)
+     must be running at the same time.
+
+  2. The database (immunization.db) is created automatically
+     on first run. Do not delete it unless resetting the app.
+
+  3. To reset all data, delete immunization.db and
+     restart python app.py — a fresh database will be created.
+
+  4. Free Twilio accounts can only message verified numbers.
+     Upgrade Twilio to send to any number.
+
+  5. The .env file must never be shared or uploaded publicly.
+
+  6. You can rename the project folder to anything you like.
+     Just update your cd path in the terminal accordingly.
+
+  7. Default admin login: admin / admin123
+     Change this after first login for security.
+
+
+============================================================
+             END OF MANUAL — IMMUNIZETRACK v1.0
+============================================================

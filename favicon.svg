@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Teal circle background -->
+  <circle cx="32" cy="32" r="32" fill="#0d9488"/>
+  <!-- Syringe barrel -->
+  <rect x="28" y="14" width="8" height="28" rx="1" fill="white"/>
+  <!-- Plunger top cap -->
+  <rect x="24" y="14" width="16" height="4" rx="1" fill="white"/>
+  <!-- Plunger rod -->
+  <rect x="30" y="18" width="4" height="20" rx="1" fill="#0d9488"/>
+  <!-- Graduation marks -->
+  <rect x="27" y="22" width="3" height="2" rx="0.5" fill="#99f6e4"/>
+  <rect x="27" y="28" width="3" height="2" rx="0.5" fill="#99f6e4"/>
+  <rect x="27" y="34" width="3" height="2" rx="0.5" fill="#99f6e4"/>
+  <!-- Needle -->
+  <rect x="30" y="42" width="4" height="10" rx="1" fill="white"/>
+  <!-- Needle tip -->
+  <polygon points="30,52 34,52 32,57" fill="white"/>
+</svg>

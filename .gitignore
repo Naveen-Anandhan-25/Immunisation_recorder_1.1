@@ -1,0 +1,21 @@
+# Environment variables (contains passwords & API keys)
+.env
+
+# Database (contains real patient data)
+*.db
+immunization.db
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Node modules (too large, reinstallable)
+node_modules/
+
+# Vite build output
+dist/
+
+# OS files
+.DS_Store
+Thumbs.db
