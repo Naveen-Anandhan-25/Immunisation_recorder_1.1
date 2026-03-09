@@ -260,24 +260,97 @@ def send_sms(to_phone, message):
 def make_call(to_phone, child_name, vaccine_name, due_date):
     try:
         from twilio.rest import Client
-        from twilio.twiml.voice_response import VoiceResponse
-        sid   = os.environ.get("TWILIO_SID")
-        auth  = os.environ.get("TWILIO_AUTH")
-        phone = os.environ.get("TWILIO_PHONE")
+        from twilio.twiml.voice_response import VoiceResponse, Gather
+        from urllib.parse import urlencode
+        sid      = os.environ.get("TWILIO_SID")
+        auth     = os.environ.get("TWILIO_AUTH")
+        phone    = os.environ.get("TWILIO_PHONE")
+        base_url = os.environ.get("BASE_URL", "http://localhost:5000").rstrip("/")
         if not all([sid, auth, phone]):
             print("Twilio credentials not configured"); return False
-        twiml = VoiceResponse()
-        twiml.say(
+
+        params  = urlencode({"child": child_name, "vaccine": vaccine_name, "due": due_date})
+        twiml   = VoiceResponse()
+        gather  = Gather(
+            num_digits=1,
+            action=f"{base_url}/api/call/response?{params}",
+            method="POST",
+            timeout=10
+        )
+        gather.say(
             f"Hello. This is an important health reminder from ImmunizeTrack. "
             f"Your child, {child_name}, is due for the {vaccine_name} vaccine today, {due_date}. "
-            f"Please visit your nearest health center as soon as possible. "
-            f"Remember to bring your child's vaccination card. Thank you. Goodbye.",
-            voice="alice"
+            f"Press 1 to confirm your appointment. "
+            f"Press 2 to reschedule or cancel — your call will be forwarded to our clinic. "
+            f"Press any other key to end this call.",
+            voice="Polly.Raveena"
         )
-        Client(sid, auth).calls.create(twiml=str(twiml), from_=phone, to=to_phone)
+        twiml.append(gather)
+
+        # If caller does nothing (timeout), play a fallback
+        twiml.say(
+            "We did not receive any input. Please call your health center directly. Goodbye.",
+            voice="Polly.Raveena"
+        )
+
+        Client(sid, auth).calls.create(
+            twiml=str(twiml),
+            from_=phone,
+            to=to_phone
+        )
         return True
     except Exception as e:
         print(f"Call error: {e}"); return False
+
+# ─── Twilio Call Response Webhooks ────────────────────────────────────────────
+@app.route("/api/call/response", methods=["GET", "POST"])
+def call_response():
+    """Twilio POSTs here after the caller presses a digit."""
+    from twilio.twiml.voice_response import VoiceResponse, Dial
+    digit      = request.values.get("Digits", "")
+    child      = request.values.get("child", "your child")
+    vaccine    = request.values.get("vaccine", "the vaccine")
+    due        = request.values.get("due", "today")
+    caller     = request.values.get("From", "unknown")
+    twiml      = VoiceResponse()
+
+    if digit == "1":
+        print(f"[CALL RESPONSE] ✅ APPOINTMENT CONFIRMED — Caller: {caller} | Child: {child} | Vaccine: {vaccine} | Due: {due}")
+        twiml.say(
+            f"Thank you for confirming. Your appointment for {child}'s {vaccine} vaccine on {due} is confirmed. "
+            f"Please arrive on time and bring your child's vaccination card. "
+            f"We look forward to seeing you. Goodbye.",
+            voice="Polly.Raveena"
+        )
+
+    elif digit == "2":
+        clinic_phone = os.environ.get("CLINIC_PHONE")
+        print(f"[CALL RESPONSE] 📞 RESCHEDULE/CANCEL — Caller: {caller} | Child: {child} | Vaccine: {vaccine} | Forwarding to clinic: {clinic_phone}")
+        if clinic_phone:
+            twiml.say(
+                "Please hold while we connect you to our clinic to reschedule or cancel your appointment.",
+                voice="Polly.Raveena"
+            )
+            dial = Dial()
+            dial.number(clinic_phone)
+            twiml.append(dial)
+        else:
+            print("[CALL RESPONSE] ⚠️ CLINIC_PHONE not set in .env — cannot forward call")
+            twiml.say(
+                "We're sorry, our clinic line is currently unavailable. "
+                "Please call your health center directly to reschedule. Goodbye.",
+                voice="Polly.Raveena"
+            )
+
+    else:
+        print(f"[CALL RESPONSE] ℹ️ OTHER INPUT '{digit}' — Caller: {caller} | Child: {child} | Vaccine: {vaccine}")
+        twiml.say(
+            f"Thank you for listening. Remember, {child}'s {vaccine} vaccine is due on {due}. "
+            f"Please visit your nearest health center. Stay healthy. Goodbye.",
+            voice="Polly.Raveena"
+        )
+
+    return str(twiml), 200, {"Content-Type": "text/xml"}
 
 # ─── Scheduler ─────────────────────────────────────────────────────────────────
 def send_reminders():
