@@ -19,3 +19,7 @@ dist/
 # OS files
 .DS_Store
 Thumbs.db
+
+reset_password.py
+requirements.txt
+Setup.txt
