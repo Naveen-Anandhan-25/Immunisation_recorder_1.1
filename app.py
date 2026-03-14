@@ -257,7 +257,7 @@ def send_sms(to_phone, message):
     except Exception as e:
         print(f"SMS error: {e}"); return False
 
-def make_call(to_phone, child_name, vaccine_name, due_date):
+def make_call(to_phone, child_name, vaccine_name, due_date, record_id=None):
     try:
         from twilio.rest import Client
         from twilio.twiml.voice_response import VoiceResponse, Gather
@@ -269,9 +269,14 @@ def make_call(to_phone, child_name, vaccine_name, due_date):
         if not all([sid, auth, phone]):
             print("Twilio credentials not configured"); return False
 
-        params  = urlencode({"child": child_name, "vaccine": vaccine_name, "due": due_date})
-        twiml   = VoiceResponse()
-        gather  = Gather(
+        params = urlencode({
+            "child":     child_name,
+            "vaccine":   vaccine_name,
+            "due":       due_date,
+            "record_id": record_id or ""
+        })
+        twiml  = VoiceResponse()
+        gather = Gather(
             num_digits=1,
             action=f"{base_url}/api/call/response?{params}",
             method="POST",
@@ -279,75 +284,147 @@ def make_call(to_phone, child_name, vaccine_name, due_date):
         )
         gather.say(
             f"Hello. This is an important health reminder from ImmunizeTrack. "
-            f"Your child, {child_name}, is due for the {vaccine_name} vaccine today, {due_date}. "
-            f"Press 1 to confirm your appointment. "
-            f"Press 2 to reschedule or cancel — your call will be forwarded to our clinic. "
-            f"Press any other key to end this call.",
-            voice="Polly.Raveena"
+            f"Your child, {child_name}, is due for the {vaccine_name} vaccine on {due_date}. "
+            f"Press 1 if you have received the vaccine and want to mark it as complete. "
+            f"Press 2 if you have queries and want to speak to an agent. "
+            f"Press 3 to hear this message again. "
+            f"Press 4 to request a callback from our clinic.",
+            voice="alice"
         )
         twiml.append(gather)
-
-        # If caller does nothing (timeout), play a fallback
         twiml.say(
-            "We did not receive any input. Please call your health center directly. Goodbye.",
-            voice="Polly.Raveena"
+            "We did not receive any input. "
+            "Please call your health center directly or visit us at your earliest convenience. Goodbye.",
+            voice="alice"
         )
-
-        Client(sid, auth).calls.create(
-            twiml=str(twiml),
-            from_=phone,
-            to=to_phone
-        )
+        Client(sid, auth).calls.create(twiml=str(twiml), from_=phone, to=to_phone)
         return True
     except Exception as e:
         print(f"Call error: {e}"); return False
 
-# ─── Twilio Call Response Webhooks ────────────────────────────────────────────
+# ─── Twilio Call Response Webhook ─────────────────────────────────────────────
 @app.route("/api/call/response", methods=["GET", "POST"])
 def call_response():
-    """Twilio POSTs here after the caller presses a digit."""
-    from twilio.twiml.voice_response import VoiceResponse, Dial
-    digit      = request.values.get("Digits", "")
-    child      = request.values.get("child", "your child")
-    vaccine    = request.values.get("vaccine", "the vaccine")
-    due        = request.values.get("due", "today")
-    caller     = request.values.get("From", "unknown")
-    twiml      = VoiceResponse()
+    """Twilio hits this endpoint after the caller presses a digit."""
+    from twilio.twiml.voice_response import VoiceResponse, Gather, Dial
+    from urllib.parse import urlencode
 
+    digit     = request.values.get("Digits", "")
+    child     = request.values.get("child",     "your child")
+    vaccine   = request.values.get("vaccine",   "the vaccine")
+    due       = request.values.get("due",       "today")
+    caller    = request.values.get("From",      "unknown")
+    record_id = request.values.get("record_id", "")
+    base_url  = os.environ.get("BASE_URL", "http://localhost:5000").rstrip("/")
+    twiml     = VoiceResponse()
+
+    # ── Press 1 — Mark vaccine as complete ────────────────────────────────────
     if digit == "1":
-        print(f"[CALL RESPONSE] ✅ APPOINTMENT CONFIRMED — Caller: {caller} | Child: {child} | Vaccine: {vaccine} | Due: {due}")
-        twiml.say(
-            f"Thank you for confirming. Your appointment for {child}'s {vaccine} vaccine on {due} is confirmed. "
-            f"Please arrive on time and bring your child's vaccination card. "
-            f"We look forward to seeing you. Goodbye.",
-            voice="Polly.Raveena"
-        )
+        marked = False
+        if record_id:
+            try:
+                conn = get_db()
+                conn.execute(
+                    "UPDATE vaccine_records SET completed=1, completed_at=? WHERE id=?",
+                    (datetime.now().isoformat(), int(record_id))
+                )
+                conn.commit()
+                conn.close()
+                marked = True
+                print(f"[CALL RESPONSE] MARKED COMPLETE — Record: {record_id} | Caller: {caller} | Child: {child} | Vaccine: {vaccine}")
+            except Exception as e:
+                print(f"[CALL RESPONSE] Failed to mark complete: {e}")
+        if marked:
+            twiml.say(
+                f"Thank you. We have marked {child}'s {vaccine} vaccine as completed in our system. "
+                f"Great job keeping your child protected. Stay healthy. Goodbye.",
+                voice="alice"
+            )
+        else:
+            twiml.say(
+                f"Thank you for confirming that {child} has received the {vaccine} vaccine. "
+                f"Please also update the record through our portal. Stay healthy. Goodbye.",
+                voice="alice"
+            )
 
+    # ── Press 2 — Connect to agent ─────────────────────────────────────────────
     elif digit == "2":
         clinic_phone = os.environ.get("CLINIC_PHONE")
-        print(f"[CALL RESPONSE] 📞 RESCHEDULE/CANCEL — Caller: {caller} | Child: {child} | Vaccine: {vaccine} | Forwarding to clinic: {clinic_phone}")
+        print(f"[CALL RESPONSE] CONNECT TO AGENT — Caller: {caller} | Child: {child} | Vaccine: {vaccine} | Clinic: {clinic_phone}")
         if clinic_phone:
             twiml.say(
-                "Please hold while we connect you to our clinic to reschedule or cancel your appointment.",
-                voice="Polly.Raveena"
+                "Please hold while we connect you to one of our agents who will be happy to assist you.",
+                voice="alice"
             )
             dial = Dial()
             dial.number(clinic_phone)
             twiml.append(dial)
-        else:
-            print("[CALL RESPONSE] ⚠️ CLINIC_PHONE not set in .env — cannot forward call")
             twiml.say(
-                "We're sorry, our clinic line is currently unavailable. "
-                "Please call your health center directly to reschedule. Goodbye.",
-                voice="Polly.Raveena"
+                "We are sorry, our agents are currently unavailable. "
+                "Please try calling us directly. Goodbye.",
+                voice="alice"
+            )
+        else:
+            print("[CALL RESPONSE] CLINIC_PHONE not set in .env")
+            twiml.say(
+                "We are sorry, our agent line is currently unavailable. "
+                "Please call your health center directly. Goodbye.",
+                voice="alice"
             )
 
-    else:
-        print(f"[CALL RESPONSE] ℹ️ OTHER INPUT '{digit}' — Caller: {caller} | Child: {child} | Vaccine: {vaccine}")
+    # ── Press 3 — Repeat the message ──────────────────────────────────────────
+    elif digit == "3":
+        print(f"[CALL RESPONSE] REPEAT MESSAGE — Caller: {caller} | Child: {child} | Vaccine: {vaccine}")
+        params = urlencode({"child": child, "vaccine": vaccine, "due": due, "record_id": record_id})
+        gather = Gather(
+            num_digits=1,
+            action=f"{base_url}/api/call/response?{params}",
+            method="POST",
+            timeout=10
+        )
+        gather.say(
+            f"Hello. This is an important health reminder from ImmunizeTrack. "
+            f"Your child, {child}, is due for the {vaccine} vaccine on {due}. "
+            f"Press 1 if you have received the vaccine and want to mark it as complete. "
+            f"Press 2 if you have queries and want to speak to an agent. "
+            f"Press 3 to hear this message again. "
+            f"Press 4 to request a callback from our clinic.",
+            voice="alice"
+        )
+        twiml.append(gather)
+        twiml.say("We did not receive any input. Goodbye.", voice="alice")
+
+    # ── Press 4 — Request a callback ──────────────────────────────────────────
+    elif digit == "4":
+        print(f"[CALL RESPONSE] CALLBACK REQUESTED — Caller: {caller} | Child: {child} | Vaccine: {vaccine}")
+        send_sms(caller,
+            f"CALLBACK REQUESTED\n"
+            f"Dear Parent of {child}, we have received your callback request "
+            f"regarding the {vaccine} vaccine due on {due}. "
+            f"Our clinic will call you back shortly. Thank you. - ImmunizeTrack"
+        )
+        clinic_phone = os.environ.get("CLINIC_PHONE")
+        if clinic_phone:
+            send_sms(clinic_phone,
+                f"CALLBACK NEEDED: Parent of {child} requested a callback. "
+                f"Vaccine: {vaccine} | Due: {due} | Parent phone: {caller}. "
+                f"Please call them back. - ImmunizeTrack"
+            )
+            print(f"[CALL RESPONSE] Clinic notified at {clinic_phone}")
         twiml.say(
-            f"Thank you for listening. Remember, {child}'s {vaccine} vaccine is due on {due}. "
-            f"Please visit your nearest health center. Stay healthy. Goodbye.",
-            voice="Polly.Raveena"
+            f"Your callback request has been registered. "
+            f"Our clinic will call you back shortly regarding {child}'s {vaccine} vaccine. "
+            f"You will also receive a confirmation text message. Thank you. Goodbye.",
+            voice="alice"
+        )
+
+    # ── Any other key — End call politely ─────────────────────────────────────
+    else:
+        print(f"[CALL RESPONSE] OTHER INPUT '{digit}' — Caller: {caller} | Child: {child} | Vaccine: {vaccine}")
+        twiml.say(
+            f"Thank you for listening. Please remember that {child}'s {vaccine} vaccine is due on {due}. "
+            f"Visit your nearest health center at your earliest convenience. Stay healthy. Goodbye.",
+            voice="alice"
         )
 
     return str(twiml), 200, {"Content-Type": "text/xml"}
@@ -402,7 +479,7 @@ def send_reminders():
                 f"vaccine is due TODAY ({row['due_date']}). Visit your health center immediately. - ImmunizeTrack"
             )
         if row["notify_call"]:
-            call_ok = make_call(row['phone'], row['child_name'], row['vaccine_name'], row['due_date'])
+            call_ok = make_call(row['phone'], row['child_name'], row['vaccine_name'], row['due_date'], record_id=row['id'])
         if row["notify_email"]:
             email_ok = send_email(
                 to_email=row['email'], to_name=row['parent_name'],
@@ -655,6 +732,28 @@ def delete_parent_account():
     session.clear()
     return jsonify({"message": "Account deleted successfully"}), 200
 
+# ─── DELETE SINGLE CHILD ──────────────────────────────────────────────────────
+@app.route("/api/child/<int:child_id>/remove", methods=["DELETE"])
+@login_required
+def delete_child(child_id):
+    pid  = session["parent_id"]
+    conn = get_db()
+    # Verify the child belongs to this parent
+    child = conn.execute(
+        "SELECT * FROM children WHERE id=? AND parent_id=? AND is_deprecated=0", (child_id, pid)
+    ).fetchone()
+    if not child:
+        conn.close()
+        return jsonify({"error": "Child not found"}), 404
+
+    # Deprecate child and all their vaccine records
+    conn.execute("UPDATE children SET is_deprecated=1 WHERE id=?", (child_id,))
+    conn.execute("UPDATE vaccine_records SET is_deprecated=1 WHERE child_id=?", (child_id,))
+    conn.commit()
+    conn.close()
+    print(f"[DELETE CHILD] Parent {pid} deleted child {child_id} ({child['name']})")
+    return jsonify({"message": f"{child['name']} has been removed successfully"}), 200
+
 # ─── HARD DELETE: Sign Out & Erase All Data ────────────────────────────────────
 # Permanently removes ALL rows from the database — no recovery possible.
 @app.route("/api/parent/erase-all-data", methods=["DELETE"])
@@ -746,7 +845,7 @@ def admin_dashboard():
 
     stats = {
         "total_children": conn.execute("SELECT COUNT(*) FROM children WHERE is_deprecated=0").fetchone()[0],
-        "total_parents":  conn.execute("SELECT COUNT(*) FROM parents").fetchone()[0],
+        "total_parents":  conn.execute("SELECT COUNT(*) FROM parents WHERE is_deleted=0").fetchone()[0],
         "total_vaccines": conn.execute("SELECT COUNT(*) FROM vaccine_records WHERE is_deprecated=0").fetchone()[0],
         "completed":      conn.execute("SELECT COUNT(*) FROM vaccine_records WHERE completed=1 AND is_deprecated=0").fetchone()[0],
         "overdue":        conn.execute("SELECT COUNT(*) FROM vaccine_records WHERE completed=0 AND is_deprecated=0 AND due_date<?", (today,)).fetchone()[0],
@@ -789,7 +888,7 @@ def admin_make_call(record_id):
     """, (record_id,)).fetchone()
     if not row: conn.close(); return jsonify({"error": "Record not found"}), 404
     if row["is_deleted"]: conn.close(); return jsonify({"error": "Cannot call deleted account"}), 403
-    ok = make_call(row["phone"], row["child_name"], row["vaccine_name"], row["due_date"])
+    ok = make_call(row["phone"], row["child_name"], row["vaccine_name"], row["due_date"], record_id=record_id)
     if ok:
         conn.execute("UPDATE vaccine_records SET call_made=1 WHERE id=?", (record_id,))
         conn.commit()

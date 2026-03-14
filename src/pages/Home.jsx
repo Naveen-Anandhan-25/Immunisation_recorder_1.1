@@ -72,16 +72,20 @@ export default function Home() {
           </h2>
           <div className="space-y-3">
             {[
-              [t('v_bcg'),     t('at_birth')],
-              [t('v_hepb'),    t('at_birth')],
-              [t('v_opv'),     t('weeks_6')],
-              [t('v_dpt'),     t('weeks_6')],
-              [t('v_hib'),     t('weeks_6')],
-              [t('v_mmr'),     t('months_9')],
-              [t('v_typhoid'), t('years_2')],
-            ].map(([v, time]) => (
-              <div key={v} className="flex items-center justify-between py-3 px-5 rounded-xl bg-teal-50 border border-teal-100">
-                <span className="font-semibold text-teal-800">{v}</span>
+              [t('v_bcg'),     t('at_birth'), 'https://www.who.int/news-room/fact-sheets/detail/tuberculosis'],
+              [t('v_hepb'),    t('at_birth'), 'https://www.who.int/news-room/fact-sheets/detail/hepatitis-b'],
+              [t('v_opv'),     t('weeks_6'),  'https://www.who.int/news-room/fact-sheets/detail/poliomyelitis'],
+              [t('v_dpt'),     t('weeks_6'),  'https://www.who.int/news-room/fact-sheets/detail/diphtheria'],
+              [t('v_hib'),     t('weeks_6'),  'https://www.who.int/news-room/fact-sheets/detail/haemophilus-influenzae-type-b-(hib)-meningitis'],
+              [t('v_mmr'),     t('months_9'), 'https://www.who.int/news-room/fact-sheets/detail/measles'],
+              [t('v_typhoid'), t('years_2'),  'https://www.who.int/news-room/fact-sheets/detail/typhoid'],
+            ].map(([v, time, url]) => (
+              <div key={v} className="flex items-center justify-between py-3 px-5 rounded-xl bg-teal-50 border border-teal-100 hover:bg-teal-100 transition-colors">
+                <a href={url} target="_blank" rel="noopener noreferrer"
+                  className="font-semibold text-teal-700 hover:text-teal-500 hover:underline flex items-center gap-1.5">
+                  {v}
+                  <span className="text-xs text-teal-400">↗</span>
+                </a>
                 <span className="text-sm text-slate-500">{time}</span>
               </div>
             ))}

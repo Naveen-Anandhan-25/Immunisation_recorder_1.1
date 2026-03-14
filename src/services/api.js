@@ -21,6 +21,7 @@ export const addChild              = (data)     => api.post('/child/add', data)
 export const getChildVaccines      = (childId)  => api.get(`/child/${childId}/vaccines`)
 export const markVaccineComplete   = (recordId) => api.post(`/vaccine/${recordId}/complete`)
 export const deleteParentAccount   = ()         => api.delete('/parent/delete-account')
+export const deleteChild           = (childId)  => api.delete(`/child/${childId}/remove`)
 export const eraseAllData          = ()         => api.delete('/parent/erase-all-data')
 export const markNotificationsRead = ()         => api.post('/parent/notifications/read')
 

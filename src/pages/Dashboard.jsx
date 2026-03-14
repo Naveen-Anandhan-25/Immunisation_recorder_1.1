@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   getParentDashboard, addChild, deleteParentAccount,
-  markNotificationsRead, updatePreferences, eraseAllData
+  markNotificationsRead, updatePreferences, eraseAllData, deleteChild
 } from '../services/api'
 import { useAuth } from '../components/AuthContext'
 import { useToast } from '../components/Toast'
@@ -25,6 +25,8 @@ export default function Dashboard() {
   const [showAddModal, setShowAddModal]       = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showEraseModal, setShowEraseModal]   = useState(false)
+  const [deleteChildConfirm, setDeleteChildConfirm] = useState(null) // { id, name }
+  const [deletingChild, setDeletingChild]       = useState(false)
   const [form, setForm]                       = useState({ name: '', dob: '', gender: '' })
   const [saving, setSaving]                   = useState(false)
   const [deleting, setDeleting]               = useState(false)
@@ -123,6 +125,21 @@ export default function Dashboard() {
     } finally {
       setDeleting(false)
       setShowDeleteModal(false)
+    }
+  }
+
+  const handleDeleteChild = async () => {
+    if (!deleteChildConfirm) return
+    setDeletingChild(true)
+    try {
+      await deleteChild(deleteChildConfirm.id)
+      addToast(`${deleteChildConfirm.name} has been removed.`, 'success')
+      setDeleteChildConfirm(null)
+      fetchData()
+    } catch (err) {
+      addToast(err.response?.data?.error || 'Failed to remove child', 'error')
+    } finally {
+      setDeletingChild(false)
     }
   }
 
@@ -271,14 +288,21 @@ export default function Dashboard() {
       ) : (
         <div className="grid md:grid-cols-2 gap-5">
           {children.map(child => (
-            <Link key={child.id} to={`/child/${child.id}`}
-              className="card hover:shadow-md transition-all hover:border-teal-200 block">
+            <div key={child.id} className="card hover:shadow-md transition-all hover:border-teal-200">
               <div className="flex justify-between items-start">
                 <div>
                   <h3 className="font-display font-semibold text-teal-800 text-xl">{child.name}</h3>
                   <p className="text-sm text-slate-400 mt-1">{t('dash_dob')}: {child.dob} · {child.gender || 'N/A'}</p>
                 </div>
-                <div className="text-3xl">{child.gender === 'Male' ? '👦' : child.gender === 'Female' ? '👧' : '🧒'}</div>
+                <div className="flex items-center gap-2">
+                  <div className="text-3xl">{child.gender === 'Male' ? '👦' : child.gender === 'Female' ? '👧' : '🧒'}</div>
+                  <button
+                    onClick={() => setDeleteChildConfirm({ id: child.id, name: child.name })}
+                    title="Remove this child"
+                    className="w-7 h-7 rounded-full bg-red-100 hover:bg-red-200 text-red-500 hover:text-red-700 flex items-center justify-center text-sm font-bold transition-all active:scale-95">
+                    ×
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3 mt-5">
                 <div className="bg-emerald-50 rounded-xl p-3 text-center">
@@ -298,8 +322,11 @@ export default function Dashboard() {
                   <div className="text-xs text-blue-700 mt-0.5">{t('dash_completed')}</div>
                 </div>
               </div>
-              <p className="text-xs text-teal-600 font-medium mt-4 text-right">{t('dash_view')}</p>
-            </Link>
+              <Link to={`/child/${child.id}`}
+                className="block text-xs text-teal-600 font-medium mt-4 text-right hover:underline">
+                {t('dash_view')} →
+              </Link>
+            </div>
           ))}
         </div>
       )}
@@ -371,6 +398,36 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+      {/* ── Delete Child Modal ── */}
+      {deleteChildConfirm && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 border-2 border-red-100">
+            <div className="text-center mb-5">
+              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">👶</div>
+              <h2 className="text-xl font-display font-bold text-slate-900">Remove Child?</h2>
+              <p className="text-slate-500 text-sm mt-2">
+                You are about to remove <span className="font-semibold text-slate-800">{deleteChildConfirm.name}</span> from your account.
+              </p>
+            </div>
+            <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-5 text-sm text-red-700 space-y-1">
+              <p className="font-semibold">This will permanently remove:</p>
+              <ul className="ml-2 space-y-1">
+                <li>• {deleteChildConfirm.name}'s profile</li>
+                <li>• All vaccine records for this child</li>
+              </ul>
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setDeleteChildConfirm(null)} disabled={deletingChild}
+                className="btn-secondary flex-1">Cancel</button>
+              <button onClick={handleDeleteChild} disabled={deletingChild}
+                className="flex-1 bg-red-500 hover:bg-red-600 text-white font-semibold py-2.5 px-6 rounded-xl transition-all active:scale-95 disabled:opacity-60">
+                {deletingChild ? 'Removing…' : '🗑️ Remove Child'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Sign Out & Erase All Data Modal ── */}
       {showEraseModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 px-4">
